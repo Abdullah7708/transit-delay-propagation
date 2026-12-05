@@ -1,0 +1,9 @@
+                                                route 111              route 32         all
+seen                                    304,364 100.00%      260,449 100.00%      564,813
+schedule-derived (unc=300)                  444   0.15%        2,300   0.88%        2,744
+stalled (unc=301)                            20   0.01%            2   0.00%           22
+invalid (unc>301)                             0   0.00%            0   0.00%            0
+no usable prediction before arrival           6   0.00%           12   0.00%           18
+not observed (trip silent > 2 min)        1,816   0.60%        6,165   2.37%        7,981
+kept                                    302,078  99.25%      251,970  96.74%      554,048
+checks passed

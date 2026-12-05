@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transit Delay Data</title>
+<meta name="description" content="Data and code for a study of stop-level schedule deviation measured from a public GTFS-Realtime feed: 554,048 stop-time observations on two bus routes, 7 Oct to 16 Nov 2026.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fbf'/%3E%3Cpath d='M7 22 L13 15 L18 18 L25 9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --text: #1b1d21;
+    --muted: #5b6068;
+    --line: #e2e3e0;
+    --accent: #1f5fbf;
+    --accent-soft: #e8f0fb;
+    --code-bg: #f1f2ef;
+    --pass: #1d7a46;
+    --pass-soft: #e5f4ea;
+    --fail: #b3401f;
+    --fail-soft: #fbece6;
+    --figure-bg: #ffffff;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141518;
+      --surface: #1c1e22;
+      --text: #e8e9eb;
+      --muted: #a2a7af;
+      --line: #2e3137;
+      --accent: #7fb0f5;
+      --accent-soft: #1e2a3b;
+      --code-bg: #24272c;
+      --pass: #6fd39b;
+      --pass-soft: #1b2e23;
+      --fail: #f29b7c;
+      --fail-soft: #352219;
+      --figure-bg: #ffffff;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141518;
+    --surface: #1c1e22;
+    --text: #e8e9eb;
+    --muted: #a2a7af;
+    --line: #2e3137;
+    --accent: #7fb0f5;
+    --accent-soft: #1e2a3b;
+    --code-bg: #24272c;
+    --pass: #6fd39b;
+    --pass-soft: #1b2e23;
+    --fail: #f29b7c;
+    --fail-soft: #352219;
+    --figure-bg: #ffffff;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:hover { text-decoration-thickness: 2px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875em; }
+  code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+
+  header.hero { border-bottom: 1px solid var(--line); background: var(--surface); }
+  header.hero .wrap { padding-top: 48px; padding-bottom: 40px; }
+  .eyebrow { margin: 0 0 12px; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { margin: 0; font-size: clamp(1.75rem, 4.5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.015em; }
+  .subtitle { margin: 10px 0 0; font-size: clamp(1.05rem, 2.4vw, 1.25rem); color: var(--muted); }
+  .byline { margin: 20px 0 0; color: var(--muted); font-size: 0.95rem; }
+  .lede { margin: 20px 0 0; max-width: 68ch; }
+
+  .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; }
+  .cta { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: var(--surface); font-weight: 600; text-decoration: none; border: 1px solid var(--accent); }
+  .cta:hover { filter: brightness(1.08); }
+  .cta.ghost { background: transparent; color: var(--accent); }
+  .cta.ghost:hover { background: var(--accent-soft); filter: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 28px 0 0; padding: 0; list-style: none; }
+  .stats li { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .stats b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .stats span { color: var(--muted); font-size: 0.875rem; }
+
+  nav.toc { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  nav.toc ul { display: flex; gap: 4px 20px; margin: 0; padding: 10px 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+  nav.toc a { color: var(--muted); text-decoration: none; font-size: 0.9rem; white-space: nowrap; }
+  nav.toc a:hover { color: var(--text); }
+
+  main section { padding: 44px 0 8px; }
+  h2 { margin: 0 0 6px; font-size: 1.5rem; letter-spacing: -0.01em; }
+  h3 { margin: 28px 0 8px; font-size: 1.1rem; }
+  .section-intro { margin: 0 0 20px; color: var(--muted); max-width: 70ch; }
+  p { max-width: 72ch; }
+
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.925rem; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; background: var(--bg); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td code { white-space: nowrap; }
+
+  .dl-name { font-weight: 600; }
+  .dl-name code { background: none; padding: 0; font-size: 0.9rem; }
+  .dl-desc { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .btn:hover { background: var(--accent); color: var(--surface); }
+  .btn svg { width: 14px; height: 14px; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; vertical-align: 1px; }
+  .hash { font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+  .note { margin: 14px 0 0; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 0.925rem; max-width: none; }
+
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; background: var(--code-bg); border-radius: 10px; line-height: 1.5; }
+  .code { position: relative; margin: 12px 0 0; }
+  .code pre { padding-top: 40px; }
+  .copy { position: absolute; top: 8px; right: 8px; padding: 3px 10px; font: 600 0.75rem system-ui, sans-serif; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  .copy:hover { color: var(--text); }
+
+  figure { margin: 24px 0 0; }
+  figure .paper { background: var(--figure-bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: 10px; color: var(--muted); font-size: 0.9rem; max-width: 75ch; }
+  figcaption b { color: var(--text); }
+
+  .verdict { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 1px 8px; border-radius: 6px; }
+  .verdict.pass { color: var(--pass); background: var(--pass-soft); }
+  .verdict.fail { color: var(--fail); background: var(--fail-soft); }
+  .hyp { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 0 0 20px; }
+  .hyp div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .hyp h3 { margin: 0 0 4px; font-size: 1rem; }
+  .hyp p { margin: 6px 0 0; font-size: 0.925rem; color: var(--muted); }
+  .hyp .est { margin-top: 10px; font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--text); }
+
+  ul.plain { padding-left: 1.2em; max-width: 72ch; }
+  ul.plain li { margin: 6px 0; }
+
+  footer { margin-top: 56px; border-top: 1px solid var(--line); background: var(--surface); }
+  footer .wrap { padding-top: 24px; padding-bottom: 32px; color: var(--muted); font-size: 0.875rem; }
+  footer p { margin: 6px 0; }
+
+  @media (max-width: 560px) {
+    header.hero .wrap { padding-top: 32px; padding-bottom: 28px; }
+    th, td { padding: 9px 10px; }
+    .stats b { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Data release v1.0 · December 2026</p>
+    <h1>Delay Propagation in Public Transit</h1>
+    <p class="subtitle">A Longitudinal Study of Schedule Adherence Using Real-Time Feed Data</p>
+    <p class="byline">Albreiki Team · <a data-gh="repo" href="./">Source repository</a></p>
+    <p class="lede">The data and code behind the study. It measures schedule deviation at each stop from a public GTFS-Realtime feed, polled every 30 seconds for six weeks on two bus routes. It then tests whether deviation grows as a bus moves along its route (H1), and whether that growth depends on scheduled headway (H2).</p>
+    <ul class="stats">
+      <li><b>554,048</b><span>stop-time observations</span></li>
+      <li><b>23,778</b><span>runs (trip × date)</span></li>
+      <li><b>41</b><span>service dates, 7 Oct – 16 Nov 2026</span></li>
+      <li><b>2</b><span>bus routes, 111 and 32</span></li>
+      <li><b>98.1%</b><span>of stop-times kept</span></li>
+    </ul>
+    <p class="cta-row"><a class="cta" href="explore.html">Explore the data online <span aria-hidden="true">→</span></a><a class="cta ghost" href="#data">Download</a></p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <ul>
+      <li><a href="explore.html">Explore online</a></li>
+      <li><a href="#data">Download</a></li>
+      <li><a href="#columns">Columns</a></li>
+      <li><a href="#figures">Figures</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#reproduce">Reproduce</a></li>
+      <li><a href="#documents">Documents</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="explore">
+    <h2>Explore online</h2>
+    <p class="section-intro">The <a href="explore.html">data explorer</a> loads all 554,048 rows into the browser (1.4 MB) and summarises them as you filter. Nothing to install.</p>
+    <ul class="plain">
+      <li><b>Filters</b> for service dates, route, direction, weekday or weekend, time of day, and a single stop picked on the map.</li>
+      <li><b>Charts</b> of deviation by stop position, by service date and by scheduled hour, and its distribution. Each has a table view.</li>
+      <li><b>A stop map</b> coloured by mean absolute deviation, and a <b>row table</b> sorted by date or by deviation.</li>
+      <li><b>Downloads</b> of exactly the rows on screen, in the dataset's own CSV format, and a link that reopens the same view.</li>
+    </ul>
+    <p><a class="btn" href="explore.html">Open the explorer <span aria-hidden="true">→</span></a></p>
+  </section>
+
+  <section id="data">
+    <h2>Download the data</h2>
+    <p class="section-intro">The cleaned dataset and its summaries are in the repository. The stored predictions and timetables are too large for it and are attached to the v1.0 release.</p>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>File</th><th class="num">Size</th><th></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><div class="dl-name"><code>deviations_full.csv.zip</code><span class="tag">main dataset</span></div>
+                <div class="dl-desc">One row per stop-time observation, with covariates. 554,048 rows × 13 columns. Zipped; the CSV inside is 38.7 MB.</div></td>
+            <td class="num">5.8 MB</td>
+            <td class="num"><a class="btn" href="data/deviations_full.csv.zip" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>ZIP</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>desc_by_stop.csv</code></div>
+                <div class="dl-desc">Mean, median, SD and 95% CI of deviation for each route and stop position.</div></td>
+            <td class="num">3 KB</td>
+            <td class="num"><a class="btn" href="data/desc_by_stop.csv" download>CSV</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>desc_by_date.csv</code></div>
+                <div class="dl-desc">Rows and runs for each service date.</div></td>
+            <td class="num">1 KB</td>
+            <td class="num"><a class="btn" href="data/desc_by_date.csv" download>CSV</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>desc_summary.txt</code></div>
+                <div class="dl-desc">Distribution of deviation; early, on-time and late shares by route, day type and time of day.</div></td>
+            <td class="num">2 KB</td>
+            <td class="num"><a class="btn" href="data/desc_summary.txt">View</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>exclusions_by_route.txt</code></div>
+                <div class="dl-desc">How many stop-times each exclusion rule removed, by route.</div></td>
+            <td class="num">1 KB</td>
+            <td class="num"><a class="btn" href="data/exclusions_by_route.txt">View</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>feed_20261123T070335Z.db.gz</code><span class="tag">release</span></div>
+                <div class="dl-desc">SQLite store: every stop-time prediction on the two routes, kept each time it changed, plus the snapshot log. 34.5 million rows, 7 Oct – 23 Nov 2026.</div>
+                <div class="hash">SHA-256 9c3d02790f258dd907966638525859d5fc1e3f1f303e22ec8c572af256c1688c</div></td>
+            <td class="num">344 MB</td>
+            <td class="num"><a class="btn" data-gh="release:feed_20261123T070335Z.db.gz" href="#release-note">Release</a></td>
+          </tr>
+          <tr>
+            <td><div class="dl-name"><code>raw_static.tar.xz</code><span class="tag">release</span></div>
+                <div class="dl-desc">All 16 versions of the agency's static timetable (GTFS) saved during collection. Each observation is matched to the version in force on its date.</div>
+                <div class="hash">SHA-256 26db2606c4e5093340c355888a2fd642023f792dc63060c41fb377c0db5f1cf2</div></td>
+            <td class="num">326 MB</td>
+            <td class="num"><a class="btn" data-gh="release:raw_static.tar.xz" href="#release-note">Release</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" id="release-note">Checksums for the repository files are in <a href="data/SHA256SUMS">data/SHA256SUMS</a>; check with <code>shasum -a 256 -c SHA256SUMS</code>. Release files are on the repository's <a data-gh="releases" href="#release-note">Releases page</a> under v1.0.</p>
+
+    <h3>Not published</h3>
+    <ul class="plain">
+      <li><b>The raw feed archive</b> (one file per 30-second poll, 12 GB compressed). It contains vehicle identifiers, and the project's ethics plan keeps those off public hosting. The store and the dataset were built without them.</li>
+      <li><b>Interview notes</b> from the design stage, which the ethics plan keeps out of the repository.</li>
+    </ul>
+  </section>
+
+  <section id="columns">
+    <h2>Columns of the main dataset</h2>
+    <p class="section-intro">A <b>run</b> is one trip on one service date: (<code>service_date</code>, <code>trip_id</code>). The dataset has no vehicle identifiers and no personal data.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>service_date</code></td><td>Agency service date, <code>YYYYMMDD</code>. Service after midnight belongs to the previous date.</td></tr>
+          <tr><td><code>route_id</code></td><td><code>111</code> or <code>32</code>.</td></tr>
+          <tr><td><code>trip_id</code></td><td>The agency's timetable trip ID. It repeats daily.</td></tr>
+          <tr><td><code>stop_sequence</code></td><td>Stop position along the trip, as published (111: 1–25, 32: 1–42).</td></tr>
+          <tr><td><code>stop_id</code></td><td>The agency's stop ID; locations are in the timetable's <code>stops.txt</code>.</td></tr>
+          <tr><td><code>scheduled_arrival_s</code></td><td>Scheduled arrival in seconds since service midnight, agency local time (America/New_York). Can exceed 86,400 after midnight.</td></tr>
+          <tr><td><code>observed_arrival_s</code></td><td>Observed arrival, same units. <b>A proxy</b>: the last real-time prediction issued before that predicted time passed.</td></tr>
+          <tr><td><code>deviation_s</code></td><td>Observed minus scheduled, in seconds. Positive is late, negative early.</td></tr>
+          <tr><td><code>uncertainty</code></td><td>The feed's uncertainty code. Empty in every kept row: an absent value marks a normal real-time prediction.</td></tr>
+          <tr><td><code>n_stops_in_trip</code></td><td>Number of stops in the trip.</td></tr>
+          <tr><td><code>headway_s</code></td><td>Scheduled gap to the previous trip on the same route and direction, in seconds. Empty for the first trip of each service group (4,360 rows), which the models drop.</td></tr>
+          <tr><td><code>day_type</code></td><td><code>weekday</code> or <code>weekend</code>.</td></tr>
+          <tr><td><code>tod_block</code></td><td>From the scheduled hour: <code>night</code> (before 06), <code>am_peak</code> (06–09), <code>midday</code> (09–15), <code>pm_peak</code> (15–19), <code>evening</code> (19 on).</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>First rows</h3>
+    <div class="code"><pre>service_date,route_id,trip_id,stop_sequence,stop_id,scheduled_arrival_s,observed_arrival_s,deviation_s,uncertainty,n_stops_in_trip,headway_s,day_type,tod_block
+20261007,111,78265628,2,5587,48780,48800,20,,23,300,weekday,midday
+20261007,111,78265628,3,5588,48780,48826,46,,23,300,weekday,midday
+20261007,32,78941740_2,19,6495,54060,54574,514,,42,180,weekday,pm_peak</pre></div>
+  </section>
+
+  <section id="figures">
+    <h2>Figures</h2>
+    <p class="section-intro">The paper's two figures, both regenerated by <code>paper_figures.py</code> from the main dataset.</p>
+    <figure>
+      <div class="paper"><img src="figures/paper_fig1_deviation_by_stop.png" width="1940" height="880" alt="Mean signed deviation by stop position for routes 111 and 32, with 95% confidence bands and the primary model's slope of minus 0.26 seconds per stop drawn as a near-flat dashed line."></div>
+      <figcaption><b>Figure 1.</b> Mean signed deviation by stop position, with 95% confidence intervals of the mean. Dashed blue marks positions with fewer than 1,000 observations. The orange line is the primary model's fitted slope, −0.26 s per stop.</figcaption>
+    </figure>
+    <figure>
+      <div class="paper"><img src="figures/paper_fig2_stop_map.png" width="1940" height="1380" alt="Maps of route 111 (Woodlawn to Haymarket, 47 stops) and route 32 (Forest Hills to Wolcott Square, 49 stops), each stop coloured by its mean absolute deviation, from under 1 minute to 5 minutes or more."></div>
+      <figcaption><b>Figure 2.</b> Each stop coloured by mean absolute deviation, both directions pooled.</figcaption>
+    </figure>
+    <p>Model diagnostics (residuals, random effects, autocorrelation): <a href="figures/m18_diagnostics.png">m18_diagnostics.png</a>.</p>
+  </section>
+
+  <section id="results">
+    <h2>Results against the pre-registered criteria</h2>
+    <p class="section-intro">Linear mixed models with a random intercept per run, and covariates for headway, time-of-day block and day type. The specification and decision criteria were frozen on 9 Nov 2026, before the full dataset was built.</p>
+    <div class="hyp">
+      <div>
+        <h3>H1 · deviation grows with stop position</h3>
+        <div class="est">β₁ = −0.260 s/stop</div>
+        <p>95% CI −0.299 to −0.221, <i>p</i> = 5.0e-39, on 549,688 stop-times in 23,593 runs.</p>
+        <p><span class="verdict fail">Not supported</span> The slope is significant and negative.</p>
+      </div>
+      <div>
+        <h3>H2 · the slope depends on headway</h3>
+        <div class="est">β₃ = +0.001777</div>
+        <p>Stop position × headway; 95% CI +0.001604 to +0.001949, <i>p</i> = 7.3e-91.</p>
+        <p><span class="verdict pass">Supported</span> The slope is steeper on less frequent service.</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Criterion (on β₁)</th><th>Threshold</th><th class="num">Result</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Minimum effect</td><td>|β₁| ≥ 2.0 s/stop</td><td class="num">0.260</td><td><span class="verdict fail">FAIL</span></td></tr>
+          <tr><td>Significance</td><td><i>p</i> &lt; 0.05</td><td class="num">5.0e-39</td><td><span class="verdict pass">PASS</span></td></tr>
+          <tr><td>Precision</td><td>1.96 · SE ≤ 1.0 s/stop</td><td class="num">0.039</td><td><span class="verdict pass">PASS</span></td></tr>
+          <tr><td>Marginal R²</td><td>≥ 0.10</td><td class="num">0.004</td><td><span class="verdict fail">FAIL</span></td></tr>
+          <tr><td>Conditional R²</td><td>≥ 0.30</td><td class="num">0.890</td><td><span class="verdict pass">PASS</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Both sensitivity analyses — S1 without the not-observed rule, S2 with stalled vehicles kept — gave every criterion the same outcome. Full tables, the sensitivity runs and the diagnostics are in <a data-gh="blob:docs/model_results.md" href="docs/model_results.md">model_results.md</a>.</p>
+  </section>
+
+  <section id="method">
+    <h2>Method in brief</h2>
+    <ul class="plain">
+      <li><b>Collection.</b> The agency's GTFS-Realtime TripUpdates feed was polled every 30 s from 7 Oct 2026 17:18 UTC to 23 Nov 2026. No poll failed, and no interval between snapshots exceeded 41 s. The analysis covers service dates 7 Oct to 16 Nov.</li>
+      <li><b>Observed arrival is a proxy.</b> The feed publishes predictions, never arrivals. Once a bus passes a stop the agency stops updating it, so the last prediction issued before the predicted time elapsed is taken as the arrival. The matching was checked by hand on a sample (<code>handcheck.py</code>) and against a simulated feed with a known effect (<code>simulate.py</code>).</li>
+      <li><b>Exclusions.</b> Schedule-derived (300), stalled (301) and invalid predictions; stop-times whose trip had left the feed more than 120 s before arrival; no timetable match; deviations over four hours. 554,048 of 564,813 stop-times were kept: 99.2% on route 111, 96.7% on route 32.</li>
+      <li><b>Timetables.</b> The agency republished its static timetable during collection. Every observation is matched to the version in force on its date (15 versions in the window).</li>
+      <li><b>Time.</b> Everything is stored as UTC epochs or agency-local service seconds. A test rebuilds the dataset under five machine time zones and fails if any byte differs.</li>
+    </ul>
+  </section>
+
+  <section id="reproduce">
+    <h2>Reproduce</h2>
+    <p class="section-intro">Python 3.14 with the pinned versions in <code>requirements.txt</code>. Download <code>raw_static.tar.xz</code> from the release first; the figures need the timetable for stop locations.</p>
+    <h3>From the published dataset (minutes)</h3>
+    <div class="code"><pre>python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+mkdir -p out &amp;&amp; tar -xJf raw_static.tar.xz        # creates static/
+
+python describe.py --data data/deviations_full.csv.zip \
+       --gtfs static/MBTA_GTFS_20261114.zip --out-prefix out/desc
+python analyze.py --data data/deviations_full.csv.zip --figures --out-prefix out/m18
+python diagnostics.py --data data/deviations_full.csv.zip --out-prefix out/m18
+python paper_figures.py --data data/deviations_full.csv.zip \
+       --gtfs static/MBTA_GTFS_20261114.zip --out-prefix out/paper</pre></div>
+    <h3>From the stored predictions (rebuilds the dataset, about 40 minutes)</h3>
+    <div class="code"><pre>gunzip -c feed_20261123T070335Z.db.gz &gt; feed_window.db
+sqlite3 feed_window.db "DELETE FROM prediction WHERE service_date &gt; '20261116'; VACUUM;"
+python export_dataset.py --db feed_window.db --gtfs static/ \
+       --routes 111 32 --out out/deviations.csv
+python add_covariates.py --data out/deviations.csv --gtfs static/ \
+       --routes 111 32 --out out/deviations_full.csv
+unzip -p data/deviations_full.csv.zip | cmp - out/deviations_full.csv &amp;&amp; echo identical</pre></div>
+    <p>Sensitivity runs add <code>--keep-unobserved</code> (S1) or <code>--keep-stalled</code> (S2) to <code>export_dataset.py</code>. The <a data-gh="blob:README.md" href="README.md">README</a> lists every script by stage.</p>
+  </section>
+
+  <section id="documents">
+    <h2>Documents</h2>
+    <div class="table-scroll">
+      <table>
+        <tbody>
+          <tr><td><a data-gh="blob:docs/model_specification.md" href="docs/model_specification.md">Model specification</a></td><td>Formulas, exclusions, thresholds and sensitivity runs, frozen 9 Nov 2026 before the full analysis.</td></tr>
+          <tr><td><a data-gh="blob:docs/descriptive_results.md" href="docs/descriptive_results.md">Descriptive results</a></td><td>Collection record, exclusion counts by route, deviation distributions.</td></tr>
+          <tr><td><a data-gh="blob:docs/model_results.md" href="docs/model_results.md">Model results</a></td><td>Both models, the criteria, the sensitivity runs and the diagnostics.</td></tr>
+          <tr><td><a data-gh="blob:docs/literature_review.md" href="docs/literature_review.md">Literature review</a></td><td>What each cited source says, checked against the original.</td></tr>
+          <tr><td><a data-gh="blob:docs/pipeline.md" href="docs/pipeline.md">Pipeline notes</a></td><td>The matching rule, uncertainty codes, timezone handling and storage design.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Derived from the Massachusetts Bay Transportation Authority's public GTFS and GTFS-Realtime feeds. This project is not affiliated with or endorsed by the agency. The deviation measured here is what the feed reports, not the agency's own on-time performance measure.</p>
+    <p>Albreiki Team · 2026</p>
+  </div>
+</footer>
+
+<script>
+  // GitHub links are worked out from the Pages address, so the page needs
+  // no editing when it is published under a different account:
+  //   <owner>.github.io/<repo>/...  ->  github.com/<owner>/<repo>
+  //   <owner>.github.io/            ->  github.com/<owner>/<owner>.github.io
+  // Elsewhere they fall back to the files beside this page.
+  // REPO:         "<owner>/<repo>" on a custom domain.
+  // RELEASE_REPO: "<owner>/<repo>" if the data release is published in a
+  //               different repository or account from this site.
+  // TAG:          the data release's tag.
+  const REPO = "";
+  const RELEASE_REPO = "";
+  const TAG = "v1.0";
+  (function () {
+    let repo = REPO;
+    const host = location.hostname.match(/^([^.]+)\.github\.io$/i);
+    if (!repo && host) {
+      const owner = host[1].toLowerCase();
+      const segs = location.pathname.split("/").filter(Boolean);
+      // A single segment ending in .html with nothing after it is a page
+      // in a user site's root, not a repository name.
+      const project = segs.length > 1 ||
+        (segs.length === 1 && !/\.html?$/i.test(segs[0]));
+      repo = owner + "/" + (project ? decodeURIComponent(segs[0]) : owner + ".github.io");
+    }
+    const data = RELEASE_REPO || repo;
+    if (!repo && !data) return;
+    const base = "https://github.com/" + repo;
+    const rel = "https://github.com/" + data + "/releases";
+    document.querySelectorAll("[data-gh]").forEach(function (a) {
+      const spec = a.getAttribute("data-gh");
+      if (spec === "releases") a.href = rel + "/tag/" + TAG;
+      else if (spec.indexOf("release:") === 0) a.href = rel + "/download/" + TAG + "/" + spec.slice(8);
+      else if (!repo) return;
+      else if (spec === "repo") a.href = base;
+      else if (spec.indexOf("blob:") === 0) a.href = base + "/blob/main/" + spec.slice(5);
+    });
+  })();
+
+  document.querySelectorAll(".code").forEach(function (box) {
+    const b = document.createElement("button");
+    b.className = "copy";
+    b.type = "button";
+    b.textContent = "Copy";
+    b.addEventListener("click", function () {
+      const text = box.querySelector("pre").innerText;
+      const done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+      try {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } catch (e) {}
+    });
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transit Delay Explorer</title>
+<meta name="description" content="Filter and chart all 554,048 stop-time observations of the transit delay study in your browser: by date, route, direction, day type, time of day and stop, with a stop map, a row table and CSV download.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fbf'/%3E%3Cpath d='M7 22 L13 15 L18 18 L25 9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H">
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface-2: #f1f2ef;
+    --text: #1b1d21;
+    --muted: #5b6068;
+    --line: #e2e3e0;
+    --accent: #1f5fbf;
+    --accent-soft: #e8f0fb;
+    --grid: #ececea;
+    --axis: #c2c2c2;
+    --s0: #257de0;
+    --s1: #f47230;
+    --shade: #f3f3f0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141518;
+      --surface: #1c1e22;
+      --surface-2: #24272c;
+      --text: #e8e9eb;
+      --muted: #a2a7af;
+      --line: #2e3137;
+      --accent: #7fb0f5;
+      --accent-soft: #1e2a3b;
+      --grid: #2a2d32;
+      --axis: #474747;
+      --s0: #338ced;
+      --s1: #e76624;
+      --shade: #222429;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141518;
+    --surface: #1c1e22;
+    --surface-2: #24272c;
+    --text: #e8e9eb;
+    --muted: #a2a7af;
+    --line: #2e3137;
+    --accent: #7fb0f5;
+    --accent-soft: #1e2a3b;
+    --grid: #2a2d32;
+    --axis: #474747;
+    --s0: #338ced;
+    --s1: #e76624;
+    --shade: #222429;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 4px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+  button, select, input { font: inherit; color: inherit; }
+
+  header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+  header.top .wrap { padding-top: 18px; padding-bottom: 18px; }
+  .crumb { font-size: 0.875rem; color: var(--muted); margin: 0 0 4px; }
+  .crumb a { color: var(--muted); }
+  h1 { margin: 0; font-size: clamp(1.4rem, 3.4vw, 1.9rem); letter-spacing: -0.01em; line-height: 1.2; }
+  .intro { margin: 6px 0 0; color: var(--muted); max-width: 80ch; }
+
+  /* filters: one row above everything they scope */
+  .filters { background: var(--bg); border-bottom: 1px solid var(--line); z-index: 500; }
+  @media (min-width: 900px) { .filters { position: sticky; top: 0; } }
+  .filters .wrap { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; padding-top: 12px; padding-bottom: 12px; }
+  .fgroup { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .flabel { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .frow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 100%; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 5px 11px; font-size: 0.875rem; border-left: 1px solid var(--line); white-space: nowrap; }
+  .seg label:first-child span { border-left: 0; }
+  .seg input:checked + span { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg input:focus-visible + span, .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span { display: inline-block; padding: 4px 10px; font-size: 0.85rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); white-space: nowrap; }
+  .chip input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .stopchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 0.85rem; font-weight: 600; max-width: 280px; }
+  .stopchip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .stopchip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; }
+  .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 5px 2px; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 2px; }
+
+  main { padding-bottom: 48px; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; margin: 18px 0 12px; color: var(--muted); font-size: 0.9rem; }
+  .status b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .kpis li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpis .k { font-size: 0.8rem; color: var(--muted); }
+  .kpis .v { font-size: 1.45rem; font-weight: 600; line-height: 1.25; margin-top: 2px; }
+  .kpis .s { font-size: 0.78rem; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 12px; min-width: 0; }
+  .card.full { margin-top: 16px; }
+  .chead { display: flex; gap: 8px 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .chead > div:first-child { flex: 1 1 240px; min-width: 0; }
+  .chead .tools { flex: none; }
+  .chead .rowtools { flex: 0 1 auto; min-width: 0; }
+  #download { white-space: normal; text-align: left; }
+  .chead h2 { margin: 0; font-size: 1.02rem; }
+  .chead p { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; max-width: 62ch; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .toggle { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 10px; font-size: 0.8rem; cursor: pointer; color: var(--muted); }
+  .toggle:hover { color: var(--text); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0 0; font-size: 0.82rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key { display: inline-block; width: 16px; height: 0; border-top: 2px solid; border-radius: 2px; }
+  .keybox { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .plot { position: relative; margin-top: 6px; touch-action: pan-y; }
+  .plot svg { display: block; width: 100%; overflow: visible; }
+  .plot svg:focus { outline: none; }
+  .plot svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+  .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .atitle { fill: var(--muted); font-size: 11px; }
+  .endlabel { fill: var(--text); font-size: 11px; font-weight: 600; }
+  .empty { padding: 60px 0; text-align: center; color: var(--muted); }
+
+  .tip { position: absolute; pointer-events: none; z-index: 20; min-width: 150px; max-width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); padding: 8px 10px; font-size: 0.8rem; display: none; }
+  .tip .tt { color: var(--muted); margin-bottom: 4px; }
+  .tip .tr { display: grid; grid-template-columns: 16px auto; column-gap: 8px; align-items: baseline; margin-top: 3px; }
+  .tip .tr .key { align-self: center; }
+  .tip .tv { font-weight: 700; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  .tip .tl { color: var(--muted); }
+  .tip .td { grid-column: 2; color: var(--muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+
+  .tablewrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; max-height: 420px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; z-index: 1; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  td button.stoplink { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
+
+  #map { height: 460px; margin-top: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); z-index: 0; }
+  .leaflet-container { font: inherit; }
+  /* the basemap is muted so the stops carry the colour */
+  #map .leaflet-tile-pane { filter: grayscale(1) contrast(0.82) brightness(1.06); }
+  #map.map-dark .leaflet-tile-pane { filter: grayscale(1) invert(1) contrast(0.78) brightness(0.82); }
+  .leaflet-tooltip.stoptip { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); padding: 8px 10px; font-size: 0.8rem; }
+  .leaflet-tooltip.stoptip::before { display: none; }
+  .stoptip b { display: block; font-size: 0.86rem; }
+  .stoptip .tv { font-weight: 700; }
+  .stoptip .tl { color: var(--muted); }
+  .maplegend { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 0.78rem; line-height: 1.6; }
+  .maplegend b { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .maplegend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 2px var(--surface); }
+  .leaflet-control-attribution { font-size: 10px; }
+  .leaflet-container a { color: var(--accent); }
+
+  .rowtools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); font-size: 0.85rem; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn:hover { background: var(--accent); color: var(--surface); }
+  .btn[disabled] { opacity: 0.5; cursor: default; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+  .pager .pbtns { display: flex; gap: 6px; }
+  .pager button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .pager button[disabled] { opacity: 0.45; cursor: default; }
+  .dev-late { font-weight: 600; }
+
+  .notes { margin-top: 24px; color: var(--muted); font-size: 0.85rem; }
+  .notes p { margin: 6px 0; max-width: 100ch; }
+
+  .loading { padding: 80px 0; text-align: center; color: var(--muted); }
+  .bar { width: min(320px, 80%); height: 6px; background: var(--surface-2); border-radius: 999px; margin: 14px auto 0; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+  .error { max-width: 640px; margin: 60px auto; padding: 16px 18px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--surface); }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="crumb"><a href="./">Delay Propagation in Public Transit</a> · Data explorer</p>
+    <h1>Explore the data</h1>
+    <p class="intro">All 554,048 stop-time observations, filtered and summarised in your browser. Every chart, the map and the table follow the filters below, and the rows you see can be downloaded in the dataset's own format.</p>
+  </div>
+</header>
+
+<div class="filters" id="filters" hidden>
+  <div class="wrap">
+    <div class="fgroup">
+      <span class="flabel" id="lbl-dates">Service dates</span>
+      <div class="frow">
+        <select id="f-from" aria-labelledby="lbl-dates" aria-label="From"></select>
+        <span aria-hidden="true">–</span>
+        <select id="f-to" aria-label="To"></select>
+      </div>
+    </div>
+    <div class="fgroup">
+      <span class="flabel" id="lbl-route">Route</span>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-route" id="f-route"></div>
+    </div>
+    <div class="fgroup">
+      <label class="flabel" for="f-dir">Direction</label>
+      <select id="f-dir"></select>
+    </div>
+    <div class="fgroup">
+      <span class="flabel" id="lbl-day">Day</span>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-day" id="f-day"></div>
+    </div>
+    <div class="fgroup">
+      <span class="flabel" id="lbl-tod">Time of day (scheduled)</span>
+      <div class="frow" role="group" aria-labelledby="lbl-tod" id="f-tod"></div>
+    </div>
+    <div class="fgroup" id="g-stop" hidden>
+      <span class="flabel">Stop</span>
+      <span class="stopchip"><b id="stopname"></b><button type="button" id="stopclear" aria-label="Clear the stop filter">×</button></span>
+    </div>
+    <div class="fgroup">
+      <button type="button" class="linkbtn" id="reset">Reset filters</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" id="main">
+  <div class="loading" id="loading">
+    <div id="loadmsg">Loading the dataset…</div>
+    <div class="bar"><i id="loadbar"></i></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="status">
+      <div aria-live="polite" id="statusline"></div>
+      <button type="button" class="linkbtn" id="copylink">Copy a link to this view</button>
+    </div>
+
+    <ul class="kpis" id="kpis"></ul>
+
+    <div class="grid">
+      <section class="card" id="c-pos">
+        <div class="chead">
+          <div><h2>Deviation by stop position</h2><p>Mean signed deviation at each position along the trip, with the 95% CI of the mean. Directions are pooled unless one is chosen.</p></div>
+          <div class="tools"><button type="button" class="toggle" data-view>Table</button></div>
+        </div>
+        <div class="legend"></div>
+        <div class="plot"></div>
+      </section>
+      <section class="card" id="c-date">
+        <div class="chead">
+          <div><h2>Deviation by service date</h2><p>Mean signed deviation on each day. Shaded columns are weekends.</p></div>
+          <div class="tools"><button type="button" class="toggle" data-view>Table</button></div>
+        </div>
+        <div class="legend"></div>
+        <div class="plot"></div>
+      </section>
+      <section class="card" id="c-hour">
+        <div class="chead">
+          <div><h2>Deviation by scheduled hour</h2><p>Mean with 95% CI by the hour each arrival was scheduled. Hours after midnight stay with their service day, at the right.</p></div>
+          <div class="tools"><button type="button" class="toggle" data-view>Table</button></div>
+        </div>
+        <div class="legend"></div>
+        <div class="plot"></div>
+      </section>
+      <section class="card" id="c-hist">
+        <div class="chead">
+          <div><h2>Distribution of deviation</h2><p>Share of each route's observations in one-minute bands. The end bands hold everything beyond −10 and +30 minutes.</p></div>
+          <div class="tools"><button type="button" class="toggle" data-view>Table</button></div>
+        </div>
+        <div class="legend"></div>
+        <div class="plot"></div>
+      </section>
+    </div>
+
+    <section class="card full" id="c-map">
+      <div class="chead">
+        <div><h2>Stops by mean absolute deviation</h2><p>Each stop coloured by how far, on average, arrivals there were from the timetable in either direction. Hover for the numbers; click a stop to filter everything to it.</p></div>
+        <div class="tools"><button type="button" class="toggle" data-view>Table</button></div>
+      </div>
+      <div id="map" role="region" aria-label="Map of stops"></div>
+      <div class="tablewrap" hidden></div>
+    </section>
+
+    <section class="card full" id="c-rows">
+      <div class="chead">
+        <div><h2>Rows</h2><p>The observations behind every view above. Times are agency local time, as seconds after service midnight, shown as clock times; values past 24:00 are after midnight.</p></div>
+        <div class="rowtools">
+          <label class="sr" for="sort">Order</label>
+          <select id="sort">
+            <option value="data">Dataset order</option>
+            <option value="late">Most late first</option>
+            <option value="early">Most early first</option>
+          </select>
+          <button type="button" class="btn" id="download"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dltext">Download these rows</span></button>
+        </div>
+      </div>
+      <div class="tablewrap" style="max-height:none"><table id="rows"></table></div>
+      <div class="pager">
+        <span id="pageinfo"></span>
+        <span class="pbtns">
+          <button type="button" id="pfirst" aria-label="First page">« First</button>
+          <button type="button" id="pprev" aria-label="Previous page">‹ Prev</button>
+          <button type="button" id="pnext" aria-label="Next page">Next ›</button>
+          <button type="button" id="plast" aria-label="Last page">Last »</button>
+        </span>
+      </div>
+    </section>
+
+    <div class="notes">
+      <p><b>What these are.</b> Descriptive views of the published dataset (<a href="data/deviations_full.csv.zip">deviations_full.csv.zip</a>). Means here are plain averages over the selected rows; they do not adjust for run-to-run differences the way the study's mixed models do. The model estimates are on the <a href="./#results">project page</a>.</p>
+      <p><b>Definitions.</b> Deviation is observed minus scheduled arrival, in seconds; positive is late. Observed arrival is a proxy: the last real-time prediction issued before that predicted time passed. Early is more than 1 minute early, late more than 5 minutes late, as in the study. A run is one trip on one service date.</p>
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Transit data derived from the Massachusetts Bay Transportation Authority's public GTFS and GTFS-Realtime feeds; not affiliated with or endorsed by the agency.</p>
+    </div>
+  </div>
+</main>
+
+<script src="assets/explore-core.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
+<script>
+"use strict";
+(function () {
+  var C = window.ExploreCore;
+  var D, META, IDX, SUM, ORDER = null;
+  var TOD_LABELS = ["Night", "AM peak", "Midday", "PM peak", "Evening"];
+  var TOD_HOURS = ["before 06:00", "06:00–09:00", "09:00–15:00", "15:00–19:00", "19:00 on"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var PAGE = 25;
+  var state = { from: 0, to: 0, route: "all", dir: "all", day: "all", tods: 31, stop: -1, sort: "data", page: 0 };
+
+  // ---------- helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function h(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function fmtInt(n) { return Math.round(n).toLocaleString("en-US"); }
+  function signed(v, digits) {
+    if (!isFinite(v)) return "–";
+    var a = Math.abs(v).toFixed(digits || 0);
+    if (+a === 0) return a;
+    return (v > 0 ? "+" : "−") + a;
+  }
+  function pct(v) { return isFinite(v) ? (100 * v).toFixed(1) + "%" : "–"; }
+  function dateParts(ymd) {
+    var y = +ymd.slice(0, 4), m = +ymd.slice(4, 6), d = +ymd.slice(6, 8);
+    var dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();   // UTC: no local-zone dependence
+    return { y: y, m: m, d: d, dow: dow };
+  }
+  function fmtDate(ymd, withDow, withYear) {
+    var p = dateParts(ymd);
+    return (withDow ? DOW[p.dow] + " " : "") + p.d + " " + MON[p.m - 1] + (withYear ? " " + p.y : "");
+  }
+  function clock(sec) {
+    var hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+  function seriesColor(routeIdx) { return "var(--s" + routeIdx + ")"; }   // colour follows the route
+  function isDark() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t === "dark") return true;
+    if (t === "light") return false;
+    return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function dirLabel(r, d) {
+    var x = META.directions.find(function (o) { return o.route === META.routes[r] && o.direction_id === d; });
+    return x ? "toward " + x.headsign : "direction " + d;
+  }
+
+  // ---------- loading ----------
+  function fail(html) {
+    $("loading").hidden = true;
+    var box = h("div", { class: "error" });
+    box.innerHTML = html;    // fixed text from this file only
+    $("main").appendChild(box);
+  }
+
+  async function fetchBytes(url, onProgress) {
+    var res = await fetch(url);
+    if (!res.ok) throw new Error(url + ": HTTP " + res.status);
+    var total = +res.headers.get("content-length") || 0;
+    if (!res.body || !res.body.getReader) return new Uint8Array(await res.arrayBuffer());
+    var reader = res.body.getReader(), chunks = [], got = 0;
+    for (;;) {
+      var r = await reader.read();
+      if (r.done) break;
+      chunks.push(r.value); got += r.value.length;
+      if (total) onProgress(got / total);
+    }
+    var out = new Uint8Array(got), o = 0;
+    chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+    return out;
+  }
+
+  async function load() {
+    if (location.protocol === "file:") {
+      fail("<b>Open this page through a web server.</b> Browsers do not let a page opened from a file load its data. In the repository folder, run <code>python -m http.server</code> and visit <code>http://localhost:8000/explore.html</code>. On GitHub Pages it works as is.");
+      return;
+    }
+    if (!C) { fail("The explorer's script (<code>assets/explore-core.js</code>) did not load."); return; }
+    try {
+      var meta = await (await fetch("data/explorer/meta.json")).json();
+      var bytes = await fetchBytes("data/explorer/rows.bin.gz", function (p) {
+        $("loadbar").style.width = Math.round(p * 100) + "%";
+      });
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        if (typeof DecompressionStream === "undefined") {
+          fail("This browser cannot unpack the data. A current version of Chrome, Edge, Firefox or Safari can, or <a href=\"data/deviations_full.csv.zip\">download the dataset</a>.");
+          return;
+        }
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+      META = meta;
+      D = C.decode(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    } catch (e) {
+      fail("The data could not be loaded (" + String(e.message || e).replace(/[<&]/g, "") + "). You can still <a href=\"data/deviations_full.csv.zip\">download the dataset</a>.");
+      return;
+    }
+    state.to = D.nDates - 1;
+    readHash();
+    buildFilters();
+    $("loading").hidden = true;
+    $("filters").hidden = false;
+    $("app").hidden = false;
+    initMap();
+    update();
+    window.addEventListener("resize", debounce(function () { renderCharts(); }, 120));
+    if (window.matchMedia) {
+      var mq = matchMedia("(prefers-color-scheme: dark)");
+      (mq.addEventListener ? mq.addEventListener.bind(mq, "change") : mq.addListener.bind(mq))(function () { setTiles(); renderMap(); });
+    }
+  }
+
+  function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+
+  // ---------- URL state (shareable views) ----------
+  function readHash() {
+    try {
+      var q = new URLSearchParams(location.hash.slice(1));
+      var rankOf = function (ymd) {
+        for (var r = 0; r < D.nDates; r++) if (META.dates[D.dateByRank[r]].date === ymd) return r;
+        return -1;
+      };
+      if (q.has("from") && rankOf(q.get("from")) >= 0) state.from = rankOf(q.get("from"));
+      if (q.has("to") && rankOf(q.get("to")) >= 0) state.to = rankOf(q.get("to"));
+      if (q.has("route") && META.routes.indexOf(q.get("route")) >= 0) state.route = q.get("route");
+      if (q.has("dir")) {
+        var p = q.get("dir").split(":"), r = META.routes.indexOf(p[0]);
+        if (r >= 0 && (p[1] === "0" || p[1] === "1")) state.dir = r + ":" + p[1];
+      }
+      if (/^(weekday|weekend)$/.test(q.get("day") || "")) state.day = q.get("day");
+      if (q.has("tod")) {
+        var m = 0;
+        q.get("tod").split(",").forEach(function (t) { var k = META.tod_blocks.indexOf(t); if (k >= 0) m |= 1 << k; });
+        state.tods = m;
+      }
+      if (q.has("stop")) {
+        var k = META.stops.findIndex(function (x) { return x.id === q.get("stop"); });
+        if (k >= 0) state.stop = k;
+      }
+      if (/^(late|early)$/.test(q.get("sort") || "")) state.sort = q.get("sort");
+      if (state.from > state.to) { var t = state.from; state.from = state.to; state.to = t; }
+    } catch (e) { /* a bad link falls back to the full view */ }
+  }
+  function writeHash() {
+    var q = new URLSearchParams();
+    if (state.from > 0) q.set("from", META.dates[D.dateByRank[state.from]].date);
+    if (state.to < D.nDates - 1) q.set("to", META.dates[D.dateByRank[state.to]].date);
+    if (state.route !== "all") q.set("route", state.route);
+    if (state.dir !== "all") { var p = state.dir.split(":"); q.set("dir", META.routes[+p[0]] + ":" + p[1]); }
+    if (state.day !== "all") q.set("day", state.day);
+    if (state.tods !== 31) q.set("tod", META.tod_blocks.filter(function (t, k) { return (state.tods >> k) & 1; }).join(",") || "none");
+    if (state.stop >= 0) q.set("stop", META.stops[state.stop].id);
+    if (state.sort !== "data") q.set("sort", state.sort);
+    var str = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
+    try { history.replaceState(null, "", str ? "#" + str : location.pathname + location.search); } catch (e) {}
+  }
+
+  // ---------- filters ----------
+  function seg(container, name, options, value, onChange) {
+    container.textContent = "";
+    options.forEach(function (o) {
+      var lab = h("label");
+      var inp = h("input", { type: "radio", name: name, value: o[0] });
+      if (o[0] === value) inp.checked = true;
+      inp.addEventListener("change", function () { onChange(o[0]); });
+      lab.appendChild(inp);
+      lab.appendChild(h("span", null, o[1]));
+      container.appendChild(lab);
+    });
+  }
+
+  // Controls and their listeners are made once; syncFilters() sets them from state.
+  function buildFilters() {
+    [$("f-from"), $("f-to")].forEach(function (sel) {
+      for (var r = 0; r < D.nDates; r++) {
+        sel.appendChild(h("option", { value: r }, fmtDate(META.dates[D.dateByRank[r]].date, true, false)));
+      }
+      sel.addEventListener("change", function () {
+        var a = +$("f-from").value, b = +$("f-to").value;
+        if (a > b) { var t = a; a = b; b = t; $("f-from").value = a; $("f-to").value = b; }
+        state.from = a; state.to = b; update();
+      });
+    });
+    seg($("f-route"), "route", [["all", "Both"]].concat(META.routes.map(function (r) { return [r, r]; })), state.route, function (v) {
+      state.route = v;
+      if (state.dir !== "all" && v !== "all" && META.routes[+state.dir.split(":")[0]] !== v) state.dir = "all";
+      fillDirections(); update();
+    });
+    $("f-dir").addEventListener("change", function () { state.dir = $("f-dir").value; update(); });
+    seg($("f-day"), "day", [["all", "All"], ["weekday", "Weekdays"], ["weekend", "Weekends"]], state.day, function (v) { state.day = v; update(); });
+    TOD_LABELS.forEach(function (lab, k) {
+      var l = h("label", { class: "chip", title: TOD_HOURS[k] });
+      var inp = h("input", { type: "checkbox", name: "tod", "aria-label": lab + ", " + TOD_HOURS[k] });
+      inp.addEventListener("change", function () {
+        state.tods = inp.checked ? state.tods | (1 << k) : state.tods & ~(1 << k);
+        update();
+      });
+      l.appendChild(inp); l.appendChild(h("span", null, lab));
+      $("f-tod").appendChild(l);
+    });
+    $("stopclear").addEventListener("click", function () { state.stop = -1; update(); });
+    $("reset").addEventListener("click", function () {
+      state = { from: 0, to: D.nDates - 1, route: "all", dir: "all", day: "all", tods: 31, stop: -1, sort: "data", page: 0 };
+      syncFilters(); update();
+    });
+    syncFilters();
+  }
+
+  function syncFilters() {
+    $("f-from").value = state.from;
+    $("f-to").value = state.to;
+    document.querySelectorAll("input[name=route]").forEach(function (i) { i.checked = i.value === state.route; });
+    document.querySelectorAll("input[name=day]").forEach(function (i) { i.checked = i.value === state.day; });
+    document.querySelectorAll("input[name=tod]").forEach(function (i, k) { i.checked = !!((state.tods >> k) & 1); });
+    fillDirections();
+    $("sort").value = state.sort;
+  }
+
+  function fillDirections() {
+    var sel = $("f-dir");
+    sel.textContent = "";
+    sel.appendChild(h("option", { value: "all" }, "Both directions"));
+    META.routes.forEach(function (r, ri) {
+      if (state.route !== "all" && state.route !== r) return;
+      [0, 1].forEach(function (d) {
+        sel.appendChild(h("option", { value: ri + ":" + d }, (state.route === "all" ? r + " " : "") + dirLabel(ri, d)));
+      });
+    });
+    sel.value = state.dir;
+  }
+
+  function filterSpec() {
+    return {
+      routes: state.route === "all" ? null : [META.routes.indexOf(state.route)],
+      dirs: state.dir === "all" ? null : [state.dir],
+      day: state.day, tods: state.tods, from: state.from, to: state.to, stop: state.stop
+    };
+  }
+
+  // ---------- update ----------
+  var lastRouteKey = null;
+  function update() {
+    IDX = C.select(D, filterSpec());
+    SUM = C.summarize(D, IDX);
+    ORDER = null;
+    state.page = 0;
+    $("g-stop").hidden = state.stop < 0;
+    if (state.stop >= 0) $("stopname").textContent = META.stops[state.stop].name;
+    renderStatus();
+    renderKPIs();
+    renderCharts();
+    renderMap();
+    renderRows();
+    writeHash();
+  }
+
+  function renderStatus() {
+    var el = $("statusline");
+    el.textContent = "";
+    if (!SUM.n) { el.appendChild(document.createTextNode("No rows match these filters.")); return; }
+    el.appendChild(document.createTextNode("Showing "));
+    el.appendChild(h("b", null, fmtInt(SUM.n)));
+    el.appendChild(document.createTextNode(" of " + fmtInt(D.n) + " observations, "));
+    el.appendChild(h("b", null, fmtInt(SUM.runs)));
+    el.appendChild(document.createTextNode(" runs, " + fmtDate(META.dates[D.dateByRank[state.from]].date, false, false) + " – " + fmtDate(META.dates[D.dateByRank[state.to]].date, false, true) + "."));
+  }
+
+  function renderKPIs() {
+    var k = $("kpis");
+    k.textContent = "";
+    var tiles = [
+      ["Observations", fmtInt(SUM.n), SUM.n === D.n ? "the whole dataset" : (100 * SUM.n / D.n).toFixed(1) + "% of the dataset"],
+      ["Runs", fmtInt(SUM.runs), "trips on a service date"],
+      ["Mean deviation", signed(SUM.mean, 1) + " s", isFinite(SUM.mean) ? signed(SUM.mean / 60, 1) + " min; + is late" : ""],
+      ["Median deviation", signed(SUM.median, 0) + " s", "half the arrivals were later than this"],
+      ["Early", pct(SUM.early), "more than 1 min early"],
+      ["On time", pct(SUM.ontime), "1 min early to 5 min late"],
+      ["Late", pct(SUM.late), "more than 5 min late"]
+    ];
+    tiles.forEach(function (t) {
+      var li = h("li");
+      li.appendChild(h("div", { class: "k" }, t[0]));
+      li.appendChild(h("div", { class: "v" }, t[1]));
+      li.appendChild(h("div", { class: "s" }, t[2]));
+      k.appendChild(li);
+    });
+  }
+
+  // ---------- charts ----------
+  function niceTicks(lo, hi, count) {
+    if (!(hi > lo)) { hi = lo + 1; }
+    var span = hi - lo, raw = span / count, step = Math.pow(10, Math.floor(Math.log10(raw))), err = raw / step;
+    step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    var t0 = Math.floor(lo / step) * step, t1 = Math.ceil(hi / step) * step, ticks = [];
+    for (var v = t0; v <= t1 + step / 2; v += step) ticks.push(+v.toFixed(10));
+    return { lo: t0, hi: t1, ticks: ticks };
+  }
+
+  function legend(card, series) {
+    var lg = card.querySelector(".legend");
+    lg.textContent = "";
+    series.forEach(function (sr) {
+      var sp = h("span");
+      var key = h("i", { class: "key" });
+      key.style.borderTopColor = sr.color;
+      sp.appendChild(key);
+      sp.appendChild(document.createTextNode(sr.label));
+      lg.appendChild(sp);
+    });
+  }
+
+  function tableView(card, table) {
+    var plot = card.querySelector(".plot");
+    var wrap = h("div", { class: "tablewrap" });
+    var t = h("table"), thead = h("thead"), tr = h("tr");
+    table.head.forEach(function (c, i) { tr.appendChild(h("th", i ? { class: "num" } : null, c)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb = h("tbody");
+    table.rows.forEach(function (r) {
+      var row = h("tr");
+      r.forEach(function (c, i) { row.appendChild(h("td", i ? { class: "num" } : null, c)); });
+      tb.appendChild(row);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+    plot.textContent = "";
+    plot.appendChild(wrap);
+  }
+
+  /*
+   * cfg: series [{label, color, pts: [{x, y, lo?, hi?, n, ...}]}], band, xDomain, xTicks,
+   * xFmt, yTitle, yFmt, gapAt (max x step drawn as one line), shade [x...], tipTitle(x),
+   * tipValue(p), tipDetail(p), table {head, rows}, minY0 (include zero)
+   */
+  function lineChart(card, cfg) {
+    legend(card, cfg.series);
+    var plot = card.querySelector(".plot");
+    if (card.dataset.view === "table") { tableView(card, cfg.table); return; }
+    plot.textContent = "";
+    var have = cfg.series.some(function (sr) { return sr.pts.length; });
+    if (!have) { plot.appendChild(h("div", { class: "empty" }, "No rows match these filters.")); return; }
+
+    var W = Math.max(plot.clientWidth, 280), H = 250;
+    var two = cfg.series.length > 1;
+    var M = { t: 10, r: two ? 34 : 12, b: 36, l: 58 };
+    var iw = W - M.l - M.r, ih = H - M.t - M.b;
+
+    var ys = [];
+    cfg.series.forEach(function (sr) {
+      sr.pts.forEach(function (p) {
+        if (cfg.band && isFinite(p.lo)) { ys.push(p.lo, p.hi); } else ys.push(p.y);
+      });
+    });
+    var ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys);
+    if (cfg.minY0) { ylo = Math.min(0, ylo); yhi = Math.max(0, yhi); }
+    var yt = niceTicks(ylo, yhi, 5);
+    var x0 = cfg.xDomain[0], x1 = cfg.xDomain[1];
+    var X = function (v) { return M.l + (v - x0) / (x1 - x0 || 1) * iw; };
+    var Y = function (v) { return M.t + (1 - (v - yt.lo) / (yt.hi - yt.lo || 1)) * ih; };
+
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, height: H, tabindex: 0, role: "img",
+      "aria-label": card.querySelector("h2").textContent + ". Use the arrow keys to read values; the Table button lists them all." });
+    plot.appendChild(svg);
+
+    (cfg.shade || []).forEach(function (x) {
+      s("rect", { x: X(x - 0.5), y: M.t, width: Math.max(0, X(x + 0.5) - X(x - 0.5)), height: ih, fill: "var(--shade)" }, svg);
+    });
+    yt.ticks.forEach(function (v) {
+      s("line", { x1: M.l, x2: M.l + iw, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1, "shape-rendering": "crispEdges" }, svg);
+      var t = s("text", { x: M.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "tick" }, svg);
+      t.textContent = cfg.yFmt ? cfg.yFmt(v) : fmtInt(v);
+    });
+    s("line", { x1: M.l, x2: M.l + iw, y1: M.t + ih, y2: M.t + ih, stroke: "var(--axis)", "stroke-width": 1, "shape-rendering": "crispEdges" }, svg);
+    // keep every k-th tick so the labels never touch on a narrow screen
+    var xt = cfg.xTicks.filter(function (v) { return v >= x0 && v <= x1; });
+    var labW = Math.max.apply(null, xt.map(function (v) { return cfg.xFmt(v).length; }).concat([1])) * 6.6 + 10;
+    var gap = xt.length > 1 ? (X(xt[xt.length - 1]) - X(xt[0])) / (xt.length - 1) : Infinity;
+    var every = Math.max(1, Math.ceil(labW / gap));
+    xt.filter(function (v, i) { return i % every === 0; }).forEach(function (v) {
+      s("line", { x1: X(v), x2: X(v), y1: M.t + ih, y2: M.t + ih + 4, stroke: "var(--axis)" }, svg);
+      var t = s("text", { x: X(v), y: M.t + ih + 16, "text-anchor": "middle", class: "tick" }, svg);
+      t.textContent = cfg.xFmt(v);
+    });
+    var yl = s("text", { x: 12, y: M.t + ih / 2, transform: "rotate(-90 12 " + (M.t + ih / 2) + ")", "text-anchor": "middle", class: "atitle" }, svg);
+    yl.textContent = cfg.yTitle;
+    if (cfg.xTitle) {
+      var xl = s("text", { x: M.l + iw / 2, y: H - 2, "text-anchor": "middle", class: "atitle" }, svg);
+      xl.textContent = cfg.xTitle;
+    }
+
+    function segments(pts, ok) {
+      var segs = [], cur = [];
+      pts.forEach(function (p, i) {
+        if (!ok(p)) { if (cur.length) segs.push(cur); cur = []; return; }
+        if (cur.length && p.x - cur[cur.length - 1].x > (cfg.gapAt || 1)) { segs.push(cur); cur = []; }
+        cur.push(p);
+      });
+      if (cur.length) segs.push(cur);
+      return segs;
+    }
+    cfg.series.forEach(function (sr) {
+      if (cfg.band) {
+        segments(sr.pts, function (p) { return isFinite(p.lo); }).forEach(function (sg) {
+          if (sg.length < 2) return;
+          var d = sg.map(function (p, i) { return (i ? "L" : "M") + X(p.x).toFixed(1) + "," + Y(p.hi).toFixed(1); }).join("") +
+            sg.slice().reverse().map(function (p) { return "L" + X(p.x).toFixed(1) + "," + Y(p.lo).toFixed(1); }).join("") + "Z";
+          s("path", { d: d, fill: sr.color, "fill-opacity": 0.12, stroke: "none" }, svg);
+        });
+      }
+    });
+    cfg.series.forEach(function (sr) {
+      segments(sr.pts, function () { return true; }).forEach(function (sg) {
+        if (sg.length === 1) {
+          s("circle", { cx: X(sg[0].x), cy: Y(sg[0].y), r: 4, fill: sr.color, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+          return;
+        }
+        var d = sg.map(function (p, i) { return (i ? "L" : "M") + X(p.x).toFixed(1) + "," + Y(p.y).toFixed(1); }).join("");
+        s("path", { d: d, fill: "none", stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      });
+    });
+
+    // direct end labels for two series, dropped if they would collide
+    if (two) {
+      var ends = cfg.series.map(function (sr) { var p = sr.pts[sr.pts.length - 1]; return p ? { y: Y(p.y), x: X(p.x), label: sr.short } : null; });
+      if (ends.every(Boolean) && Math.abs(ends[0].y - ends[1].y) >= 14) {
+        ends.forEach(function (e) {
+          var t = s("text", { x: Math.min(e.x + 6, W - 2), y: e.y + 4, class: "endlabel" }, svg);
+          t.textContent = e.label;
+        });
+      }
+    }
+
+    // hover layer: crosshair snaps to the nearest x, one readout for every series
+    var xs = [];
+    cfg.series.forEach(function (sr) { sr.pts.forEach(function (p) { if (xs.indexOf(p.x) < 0) xs.push(p.x); }); });
+    xs.sort(function (a, b) { return a - b; });
+    var guide = s("line", { y1: M.t, y2: M.t + ih, stroke: "var(--muted)", "stroke-width": 1, opacity: 0 }, svg);
+    var dots = cfg.series.map(function (sr) { return s("circle", { r: 4, fill: sr.color, stroke: "var(--surface)", "stroke-width": 2, opacity: 0 }, svg); });
+    var hit = s("rect", { x: M.l, y: M.t, width: iw, height: ih, fill: "transparent" }, svg);
+    var tip = h("div", { class: "tip", role: "status" });
+    plot.appendChild(tip);
+    var cur = -1;
+
+    function show(k) {
+      if (k < 0 || k >= xs.length) return;
+      cur = k;
+      var x = xs[k], px = X(x);
+      guide.setAttribute("x1", px); guide.setAttribute("x2", px); guide.setAttribute("opacity", 0.6);
+      tip.textContent = "";
+      tip.appendChild(h("div", { class: "tt" }, cfg.tipTitle(x)));
+      cfg.series.forEach(function (sr, i) {
+        var p = sr.pts.find(function (q) { return q.x === x; });
+        if (!p) { dots[i].setAttribute("opacity", 0); return; }
+        dots[i].setAttribute("cx", px); dots[i].setAttribute("cy", Y(p.y)); dots[i].setAttribute("opacity", 1);
+        var row = h("div", { class: "tr" });
+        var key = h("i", { class: "key" }); key.style.borderTopColor = sr.color;
+        row.appendChild(key);
+        var v = h("div");
+        v.appendChild(h("span", { class: "tv" }, cfg.tipValue(p)));
+        v.appendChild(document.createTextNode(" "));
+        v.appendChild(h("span", { class: "tl" }, sr.label));
+        row.appendChild(v);
+        row.appendChild(h("div", { class: "td" }, cfg.tipDetail(p)));
+        tip.appendChild(row);
+      });
+      tip.style.display = "block";
+      var tw = tip.offsetWidth, left = px + 14;
+      if (left + tw > W) left = px - tw - 14;
+      tip.style.left = Math.max(0, left) + "px";
+      tip.style.top = M.t + "px";
+    }
+    function hide() { guide.setAttribute("opacity", 0); dots.forEach(function (d) { d.setAttribute("opacity", 0); }); tip.style.display = "none"; }
+    function nearest(clientX) {
+      var r = svg.getBoundingClientRect(), vx = (clientX - r.left) * (W / r.width);
+      var xv = x0 + (vx - M.l) / iw * (x1 - x0), best = 0;
+      for (var i = 1; i < xs.length; i++) if (Math.abs(xs[i] - xv) < Math.abs(xs[best] - xv)) best = i;
+      return best;
+    }
+    hit.addEventListener("pointermove", function (e) { show(nearest(e.clientX)); });
+    hit.addEventListener("pointerdown", function (e) { show(nearest(e.clientX)); });
+    svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("focus", function () { show(cur >= 0 ? cur : 0); });
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { show(Math.min(xs.length - 1, cur + 1)); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { show(Math.max(0, cur - 1)); e.preventDefault(); }
+      else if (e.key === "Home") { show(0); e.preventDefault(); }
+      else if (e.key === "End") { show(xs.length - 1); e.preventDefault(); }
+      else if (e.key === "Escape") hide();
+    });
+  }
+
+  function activeRoutes(list) {
+    return list.filter(function (g) { return g.n > 0; });
+  }
+  function routeSeries(list, map) {
+    return activeRoutes(list).map(function (g) {
+      return { label: "Route " + META.routes[g.route], short: META.routes[g.route], color: seriesColor(g.route), pts: map(g) };
+    });
+  }
+  function ciText(p) { return isFinite(p.lo) ? "95% CI " + signed(p.lo) + " to " + signed(p.hi) + " · n " + fmtInt(p.n) : "n " + fmtInt(p.n); }
+  function meanTable(series, xName, xFmt, withCI) {
+    var xs = [];
+    series.forEach(function (sr) { sr.pts.forEach(function (p) { if (xs.indexOf(p.x) < 0) xs.push(p.x); }); });
+    xs.sort(function (a, b) { return a - b; });
+    var head = [xName];
+    series.forEach(function (sr) { head.push(sr.label + " mean (s)"); if (withCI) head.push("95% CI"); head.push("n"); });
+    var rows = xs.map(function (x) {
+      var r = [xFmt(x)];
+      series.forEach(function (sr) {
+        var p = sr.pts.find(function (q) { return q.x === x; });
+        r.push(p ? signed(p.y, 1) : "–");
+        if (withCI) r.push(p && isFinite(p.lo) ? signed(p.lo, 1) + " to " + signed(p.hi, 1) : "–");
+        r.push(p ? fmtInt(p.n) : "–");
+      });
+      return r;
+    });
+    return { head: head, rows: rows };
+  }
+
+  function renderCharts() {
+    if (!SUM) return;
+    // stop position
+    var pos = routeSeries(SUM.byPos, function (g) { return g.points.filter(function (p) { return p.x > 0; }).map(function (p) { return { x: p.x, y: p.mean, lo: p.lo, hi: p.hi, n: p.n }; }); });
+    var maxPos = 1;
+    pos.forEach(function (sr) { sr.pts.forEach(function (p) { if (p.x > maxPos) maxPos = p.x; }); });
+    lineChart($("c-pos"), {
+      series: pos, band: true, minY0: true, xDomain: [0.5, maxPos + 0.5],
+      xTicks: niceTicks(1, maxPos, 6).ticks.filter(function (v) { return v >= 1; }), xFmt: String, xTitle: "Stop position along the trip",
+      yTitle: "Seconds (+ late)", tipTitle: function (x) { return "Stop position " + x; },
+      tipValue: function (p) { return signed(p.y) + " s"; }, tipDetail: ciText,
+      table: meanTable(pos, "Position", String, true)
+    });
+
+    // service date
+    var dates = routeSeries(SUM.byDate, function (g) { return g.points.map(function (p) { return { x: p.x, y: p.mean, n: p.n }; }); });
+    var shade = [], mondays = [];
+    for (var r = state.from; r <= state.to; r++) {
+      var dk = D.dateByRank[r];
+      if (D.weekend[dk]) shade.push(r);
+      if (dateParts(META.dates[dk].date).dow === 1) mondays.push(r);
+    }
+    var ymdAt = function (x) { return META.dates[D.dateByRank[x]].date; };
+    lineChart($("c-date"), {
+      series: dates, minY0: true, xDomain: [state.from - 0.5, state.to + 0.5], shade: shade,
+      xTicks: mondays.length > 8 ? mondays.filter(function (v, i) { return i % 2 === 0; }) : (mondays.length ? mondays : [state.from]),
+      xFmt: function (x) { return fmtDate(ymdAt(x), false, false); }, xTitle: "Service date (Mondays marked)",
+      yTitle: "Seconds (+ late)", tipTitle: function (x) { var d = ymdAt(x); return fmtDate(d, true, true) + (D.weekend[D.dateByRank[x]] ? " · weekend" : ""); },
+      tipValue: function (p) { return signed(p.y) + " s"; }, tipDetail: function (p) { return "n " + fmtInt(p.n); },
+      table: meanTable(dates, "Date", function (x) { return fmtDate(ymdAt(x), true, true); }, false)
+    });
+
+    // scheduled hour
+    var hrs = routeSeries(SUM.byHour, function (g) { return g.points.map(function (p) { return { x: p.x, y: p.mean, lo: p.lo, hi: p.hi, n: p.n }; }); });
+    var hmin = 99, hmax = 0;
+    hrs.forEach(function (sr) { sr.pts.forEach(function (p) { hmin = Math.min(hmin, p.x); hmax = Math.max(hmax, p.x); }); });
+    if (hmin > hmax) { hmin = 0; hmax = 24; }
+    var hTicks = [];
+    for (var t = Math.ceil(hmin / 3) * 3; t <= hmax; t += 3) hTicks.push(t);
+    var hh = function (x) { var v = x % 24; return (v < 10 ? "0" : "") + v + ":00"; };
+    lineChart($("c-hour"), {
+      series: hrs, band: true, minY0: true, xDomain: [hmin - 0.5, hmax + 0.5], xTicks: hTicks, xFmt: hh, xTitle: "Scheduled hour",
+      yTitle: "Seconds (+ late)",
+      tipTitle: function (x) { return "Scheduled " + hh(x) + "–" + hh(x).slice(0, 2) + ":59" + (x >= 24 ? " (after midnight)" : ""); },
+      tipValue: function (p) { return signed(p.y) + " s"; }, tipDetail: ciText,
+      table: meanTable(hrs, "Hour", function (x) { return hh(x) + (x >= 24 ? " (+1 day)" : ""); }, true)
+    });
+
+    // distribution
+    var HB = C.HIST, nb = HB.bins;
+    var binX = function (k) { return k === 0 ? HB.lo / 60 - 0.5 : k === nb - 1 ? HB.hi / 60 + 0.5 : HB.lo / 60 + (k - 1) + 0.5; };
+    var binName = function (k) {
+      if (k === 0) return "more than 10 min early";
+      if (k === nb - 1) return "30 min late or more";
+      var a = HB.lo / 60 + (k - 1);
+      return signed(a) + " to " + signed(a + 1) + " min";
+    };
+    var hist = routeSeries(SUM.hist, function (g) { return g.points.map(function (p) { return { x: binX(p.x), k: p.x, y: 100 * p.share, n: p.n }; }); });
+    lineChart($("c-hist"), {
+      series: hist, minY0: true, xDomain: [HB.lo / 60 - 1, HB.hi / 60 + 1], gapAt: 2,
+      xTicks: [-10, -5, 0, 5, 10, 15, 20, 25, 30], xFmt: function (v) { return signed(v); }, xTitle: "Minutes from the timetable (+ late)",
+      yTitle: "% of observations", yFmt: function (v) { return v + "%"; },
+      tipTitle: function (x) { var p = hist[0].pts.find(function (q) { return q.x === x; }); return p ? binName(p.k) : ""; },
+      tipValue: function (p) { return p.y.toFixed(1) + "%"; }, tipDetail: function (p) { return "n " + fmtInt(p.n); },
+      table: (function () {
+        var head = ["Band"]; hist.forEach(function (sr) { head.push(sr.label + " %", "n"); });
+        var rows = [];
+        for (var k = 0; k < nb; k++) {
+          var row = [binName(k)];
+          hist.forEach(function (sr) { var p = sr.pts[k]; row.push(p.y.toFixed(2) + "%", fmtInt(p.n)); });
+          rows.push(row);
+        }
+        return { head: head, rows: rows };
+      })()
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-view]");
+    if (!b) return;
+    var card = b.closest(".card");
+    var table = card.dataset.view !== "table";
+    card.dataset.view = table ? "table" : "chart";
+    b.textContent = table ? (card.id === "c-map" ? "Map" : "Chart") : "Table";
+    if (card.id === "c-map") {
+      $("map").hidden = table;
+      card.querySelector(".tablewrap").hidden = !table;
+      if (!table && MAP) MAP.invalidateSize();
+      renderMap();
+    } else renderCharts();
+  });
+
+  // ---------- map ----------
+  var MAP = null, TILES = null, SHAPES = null, STOPS = null, LEGEND = null;
+  var CLASSES = [60, 120, 180, 300];   // seconds: <1, 1-2, 2-3, 3-5, >=5 min
+  var CLASS_NAMES = ["under 1 min", "1–2 min", "2–3 min", "3–5 min", "5 min or more"];
+  function ramp() {
+    return isDark() ? ["#1757ac", "#2370cd", "#338ced", "#6aabf1", "#b6d5f8"]
+                    : ["#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
+  }
+  function classOf(v) { var c = 0; while (c < CLASSES.length && v >= CLASSES[c]) c++; return c; }
+
+  function initMap() {
+    if (!window.L) {
+      $("map").appendChild(h("div", { class: "empty" }, "The map library did not load. The Table button lists every stop."));
+      return;
+    }
+    MAP = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true });
+    MAP.attributionControl.setPrefix("<a href=\"https://leafletjs.com\">Leaflet</a>");
+    MAP.on("focus click", function () { MAP.scrollWheelZoom.enable(); });
+    MAP.on("blur mouseout", function () { MAP.scrollWheelZoom.disable(); });
+    SHAPES = L.layerGroup().addTo(MAP);
+    STOPS = L.layerGroup().addTo(MAP);
+    LEGEND = L.control({ position: "bottomleft" });
+    LEGEND.onAdd = function () { return L.DomUtil.create("div", "maplegend"); };
+    LEGEND.addTo(MAP);
+    setTiles();
+  }
+  function setTiles() {
+    if (!MAP) return;
+    $("map").classList.toggle("map-dark", isDark());
+    if (TILES) return;
+    TILES = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
+    }).addTo(MAP);
+  }
+
+  function stopRoutesText(mask) {
+    return META.routes.filter(function (r, i) { return (mask >> i) & 1; }).join(" & ");
+  }
+
+  function renderMap() {
+    if (!SUM) return;
+    var card = $("c-map");
+    if (card.dataset.view === "table") { stopTable(); return; }
+    if (!MAP) return;
+    var colors = ramp(), ring = cssVar("--surface") || "#fff", line = cssVar("--muted") || "#888";
+    SHAPES.clearLayers(); STOPS.clearLayers();
+
+    var rsel = state.route === "all" ? null : META.routes.indexOf(state.route);
+    META.directions.forEach(function (d) {
+      var ri = META.routes.indexOf(d.route);
+      if (rsel !== null && ri !== rsel) return;
+      if (state.dir !== "all" && state.dir !== ri + ":" + d.direction_id) return;
+      if (d.shape.length > 1) L.polyline(d.shape, { color: line, weight: 3, opacity: 0.45, interactive: false }).addTo(SHAPES);
+    });
+
+    var counts = [0, 0, 0, 0, 0], pts = [];
+    SUM.byStop.forEach(function (st) {
+      var info = META.stops[st.stop], c = classOf(st.meanAbs), sel = st.stop === state.stop;
+      counts[c]++;
+      pts.push([info.lat, info.lon]);
+      var m = L.circleMarker([info.lat, info.lon], {
+        radius: sel ? 9 : 6, weight: sel ? 3 : 2, color: sel ? cssVar("--text") : ring,
+        fillColor: colors[c], fillOpacity: 1
+      });
+      var tipEl = h("div");
+      tipEl.appendChild(h("b", null, info.name));
+      var l1 = h("div");
+      l1.appendChild(h("span", { class: "tv" }, (st.meanAbs / 60).toFixed(1) + " min"));
+      l1.appendChild(h("span", { class: "tl" }, " mean absolute"));
+      tipEl.appendChild(l1);
+      var l2 = h("div");
+      l2.appendChild(h("span", { class: "tv" }, signed(st.mean) + " s"));
+      l2.appendChild(h("span", { class: "tl" }, " mean signed"));
+      tipEl.appendChild(l2);
+      tipEl.appendChild(h("div", { class: "tl" }, "Route " + stopRoutesText(st.routes) + " · stop " + info.id + " · n " + fmtInt(st.n)));
+      m.bindTooltip(tipEl, { className: "stoptip", direction: "top", offset: [0, -8], sticky: false });
+      m.on("click", function () { state.stop = state.stop === st.stop ? -1 : st.stop; update(); });
+      m.addTo(STOPS);
+    });
+    if (state.stop >= 0) STOPS.eachLayer(function (l) { if (l.options.radius === 9) l.bringToFront(); });
+
+    var el = LEGEND.getContainer();
+    el.textContent = "";
+    el.appendChild(h("b", null, "Mean absolute deviation"));
+    CLASS_NAMES.forEach(function (n, i) {
+      var row = h("div");
+      var dot = h("i"); dot.style.background = colors[i];
+      row.appendChild(dot);
+      row.appendChild(document.createTextNode(n + " (" + counts[i] + ")"));
+      el.appendChild(row);
+    });
+
+    var key = state.route + "|" + state.dir;
+    if (key !== lastRouteKey && pts.length) {
+      MAP.fitBounds(L.latLngBounds(pts).pad(0.08));
+      lastRouteKey = key;
+    } else if (!MAP._loaded && pts.length) MAP.fitBounds(L.latLngBounds(pts).pad(0.08));
+  }
+
+  function stopTable() {
+    var wrap = $("c-map").querySelector(".tablewrap");
+    wrap.textContent = "";
+    var t = h("table"), thead = h("thead"), tr = h("tr");
+    ["Stop", "Stop ID", "Route", "Mean absolute (min)", "Mean signed (s)", "n"].forEach(function (c, i) { tr.appendChild(h("th", i > 2 ? { class: "num" } : null, c)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb = h("tbody");
+    SUM.byStop.slice().sort(function (a, b) { return b.meanAbs - a.meanAbs; }).forEach(function (st) {
+      var info = META.stops[st.stop], row = h("tr"), td = h("td");
+      var b = h("button", { type: "button", class: "stoplink", title: "Filter every view to this stop" }, info.name);
+      b.addEventListener("click", function () { state.stop = st.stop; update(); });
+      td.appendChild(b); row.appendChild(td);
+      row.appendChild(h("td", null, info.id));
+      row.appendChild(h("td", null, stopRoutesText(st.routes)));
+      row.appendChild(h("td", { class: "num" }, (st.meanAbs / 60).toFixed(2)));
+      row.appendChild(h("td", { class: "num" }, signed(st.mean, 1)));
+      row.appendChild(h("td", { class: "num" }, fmtInt(st.n)));
+      tb.appendChild(row);
+    });
+    t.appendChild(tb); wrap.appendChild(t);
+  }
+
+  // ---------- rows ----------
+  function order() {
+    if (!ORDER) ORDER = state.sort === "data" ? IDX : C.sortByDev(D, IDX, state.sort === "late");
+    return ORDER;
+  }
+  function renderRows() {
+    var t = $("rows");
+    t.textContent = "";
+    var head = ["Date", "Route", "Trip", "Pos.", "Stop", "Scheduled", "Observed", "Deviation (s)", "Headway", "Time of day"];
+    var num = { 3: 1, 5: 1, 6: 1, 7: 1, 8: 1 };
+    var thead = h("thead"), tr = h("tr");
+    head.forEach(function (c, i) { tr.appendChild(h("th", num[i] ? { class: "num" } : null, c)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb = h("tbody"), o = order(), pages = Math.max(1, Math.ceil(o.length / PAGE));
+    state.page = Math.min(state.page, pages - 1);
+    var start = state.page * PAGE, end = Math.min(o.length, start + PAGE);
+    for (var j = start; j < end; j++) {
+      var i = o[j], row = h("tr"), sc = D.sched[i], dv = D.dev[i], hw = D.headway[i];
+      var cells = [
+        fmtDate(META.dates[D.date[i]].date, true, false),
+        META.routes[D.route[i]] + " " + dirLabel(D.route[i], D.tripDir[D.trip[i]]).replace("toward ", "→ "),
+        META.trips[D.trip[i]].id,
+        String(D.seq[i]) + " / " + D.nstops[i],
+        META.stops[D.stop[i]].name + " (" + META.stops[D.stop[i]].id + ")",
+        clock(sc), clock(sc + dv), signed(dv),
+        hw === META.headway_null ? "–" : (hw / 60).toFixed(hw % 60 ? 1 : 0) + " min",
+        TOD_LABELS[D.tod[i]]
+      ];
+      cells.forEach(function (c, k) {
+        var td = h("td", num[k] ? { class: "num" + (k === 7 && dv > META.late_s ? " dev-late" : "") } : null, c);
+        row.appendChild(td);
+      });
+      tb.appendChild(row);
+    }
+    if (!o.length) {
+      var er = h("tr"), ec = h("td", { colspan: head.length, class: "empty" }, "No rows match these filters.");
+      er.appendChild(ec); tb.appendChild(er);
+    }
+    t.appendChild(tb);
+    $("pageinfo").textContent = o.length ? "Rows " + fmtInt(start + 1) + "–" + fmtInt(end) + " of " + fmtInt(o.length) + " · page " + fmtInt(state.page + 1) + " of " + fmtInt(pages) : "";
+    $("pfirst").disabled = $("pprev").disabled = state.page === 0;
+    $("pnext").disabled = $("plast").disabled = state.page >= pages - 1;
+    var mb = IDX.length * 70 / 1e6;
+    $("dltext").textContent = "Download these rows (" + fmtInt(IDX.length) + ", " + (mb < 1 ? Math.max(0.1, mb).toFixed(1) : mb.toFixed(0)) + " MB)";
+    $("download").disabled = !IDX.length;
+  }
+  function goPage(p) { state.page = p; renderRows(); }
+  $("pfirst").addEventListener("click", function () { goPage(0); });
+  $("pprev").addEventListener("click", function () { goPage(Math.max(0, state.page - 1)); });
+  $("pnext").addEventListener("click", function () { goPage(state.page + 1); });
+  $("plast").addEventListener("click", function () { goPage(Math.ceil(order().length / PAGE) - 1); });
+  $("sort").addEventListener("change", function () { state.sort = $("sort").value; ORDER = null; state.page = 0; renderRows(); writeHash(); });
+
+  $("download").addEventListener("click", function () {
+    if (!IDX || !IDX.length) return;
+    var whole = IDX.length === D.n;
+    var blob = new Blob(C.toCSV(D, order()), { type: "text/csv" });
+    var a = h("a", { href: URL.createObjectURL(blob), download: whole && state.sort === "data" ? "deviations_full.csv" : "deviations_filtered.csv" });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  });
+
+  $("copylink").addEventListener("click", function () {
+    var b = $("copylink");
+    try {
+      navigator.clipboard.writeText(location.href).then(function () {
+        b.textContent = "Link copied";
+        setTimeout(function () { b.textContent = "Copy a link to this view"; }, 1600);
+      }, function () {});
+    } catch (e) {}
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

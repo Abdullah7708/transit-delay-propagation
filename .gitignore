@@ -1,0 +1,36 @@
+# Credentials — never commit
+*.key
+*.key.pub
+*.pem
+run.sh
+.collector.env
+
+# Data (lives on the collector / offsite backups, not in git)
+backups/
+raw/
+*.db
+*.db-wal
+*.db-shm
+*.db.gz
+
+# Local environment
+.venv/
+__pycache__/
+.DS_Store
+
+# Proposal drafts and source PDFs stay local; docs/*.md is tracked
+docs/*.docx
+docs/*.pdf
+docs/~$*
+
+# Built datasets and analysis output (rebuild from backups/)
+out/
+
+# Release files unpacked here to reproduce the results
+static/
+*.tar.xz
+
+# The dataset is committed zipped (data/deviations_full.csv.zip) so that
+# every file stays under GitHub's 25 MB browser-upload limit
+data/deviations_full.csv
+

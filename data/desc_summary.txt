@@ -1,0 +1,42 @@
+========================================================================
+DATASET
+========================================================================
+  observations    : 554,048
+  runs            : 23,778
+  distinct trip_id: 3,298
+  service dates   : 41  (20261007 to 20261116)
+  route 111 :   302,078 obs  13,214 runs  1,793 trip_ids  stop positions 1-25
+  route 32  :   251,970 obs  10,564 runs  1,505 trip_ids  stop positions 1-42
+  weekday :   438,118 obs over 29 service dates
+  weekend :   115,930 obs over 12 service dates
+
+  Exclusion 5 (no headway): 4,360 rows (0.79%) kept here, dropped from both models
+
+========================================================================
+SIGNED DEVIATION (s; + late, - early)
+========================================================================
+  all       mean  +165.7  sd  297.1  | p1 -326  p5 -161  p25 -2  median +99  p75 +262  p95 +711  p99 +1238
+  route 111 mean   +92.6  sd  227.3  | p1 -372  p5 -196  p25 -25  median +58  p75 +179  p95 +471  p99 +884
+  route 32  mean  +253.4  sd  343.5  | p1 -244  p5 -107  p25 +39  median +167  p75 +380  p95 +894  p99 +1441
+
+========================================================================
+EARLY (< -60 s) / ON TIME / LATE (> +300 s)
+========================================================================
+                                 n    early  on time     late
+  all                      554,048    13.6%    65.1%    21.4%
+  route 111                302,078    17.5%    70.2%    12.3%
+  route 32                 251,970     8.8%    59.0%    32.2%
+  day_type=weekday         438,118    13.2%    64.6%    22.1%
+  day_type=weekend         115,930    14.7%    66.9%    18.3%
+  tod_block=night           63,499    18.5%    72.4%     9.1%
+  tod_block=am_peak        104,649    11.4%    70.3%    18.3%
+  tod_block=midday         139,223    14.6%    67.8%    17.5%
+  tod_block=pm_peak        135,050    10.0%    54.6%    35.5%
+  tod_block=evening        111,627    15.8%    65.4%    18.8%
+
+========================================================================
+BY STOP POSITION (mean signed deviation, s)
+========================================================================
+  route 111: position 1 +18 s (n 145) ... position 25 +36 s (n 6,374);  25 positions with n >= 50
+  route 32: position 1 +80 s (n 142) ... position 39 +464 s (n 53);  39 positions with n >= 50
+  Descriptive only: the slope and its test are the primary model (milestone 18).
