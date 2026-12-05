@@ -128,12 +128,12 @@ tar -xJf raw_static.tar.xz
 ### From the published dataset (minutes)
 
 ```bash
-python describe.py --data data/deviations_full.csv.zip \\
+python describe.py --data data/deviations_full.csv.zip \
        --gtfs static/MBTA_GTFS_20261114.zip --out-prefix out/desc
 python analyze.py --data data/deviations_full.csv.zip --figures --out-prefix out/m18
 python diagnostics.py --data data/deviations_full.csv.zip --out-prefix out/m18
 python exploratory_splits.py --data data/deviations_full.csv.zip  # exploratory
-python paper_figures.py --data data/deviations_full.csv.zip \\
+python paper_figures.py --data data/deviations_full.csv.zip \
        --gtfs static/MBTA_GTFS_20261114.zip --out-prefix out/paper
 ```
 
@@ -147,12 +147,12 @@ Download `feed_20261123T070335Z.db.gz` from the `v1.0` release, then:
 ```bash
 gunzip -c feed_20261123T070335Z.db.gz > feed_window.db
 sqlite3 feed_window.db "DELETE FROM prediction WHERE service_date > '20261116'; VACUUM;"
-python export_dataset.py --db feed_window.db --gtfs static/ \\
+python export_dataset.py --db feed_window.db --gtfs static/ \
        --routes 111 32 --out out/deviations.csv
-python add_covariates.py --data out/deviations.csv --gtfs static/ \\
+python add_covariates.py --data out/deviations.csv --gtfs static/ \
        --routes 111 32 --out out/deviations_full.csv
 unzip -p data/deviations_full.csv.zip | cmp - out/deviations_full.csv && echo identical
-python exclusions_by_route.py --db feed_window.db --routes 111 32 \\
+python exclusions_by_route.py --db feed_window.db --routes 111 32 \
        --kept 302078 251970
 ```
 
@@ -186,7 +186,7 @@ the CSV in `data/deviations_full.csv.zip`. After a change to the
 dataset, rebuild its data with:
 
 ```bash
-python make_explorer_data.py --data data/deviations_full.csv.zip \\
+python make_explorer_data.py --data data/deviations_full.csv.zip \
        --gtfs static/ --out data/explorer
 ```
 
